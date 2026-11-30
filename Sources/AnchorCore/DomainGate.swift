@@ -24,26 +24,27 @@ public final class GateStats: @unchecked Sendable {
 
 public actor DomainGate {
     public typealias Classify = @Sendable (String) async throws -> ReviewResult
-    private let domains: Set<String>, classify: Classify, stats: GateStats
+    private let domains: Set<String>, aiEnabled: Bool, classify: Classify, stats: GateStats
     private var cache: [String: (allow: Bool, expires: Date)] = [:]
     private var pending: [String: Task<(Bool, Bool), Never>] = [:]
     private var outageUntil = Date.distantPast
     // These non-inference Microsoft hosts are needed to refresh the signed-in user's Azure credentials.
     static let identityHosts: Set<String> = ["login.microsoftonline.com", "management.azure.com", "login.windows.net"]
     public init(policy: Policy, stats: GateStats = GateStats(), classify: @escaping Classify) {
-        self.domains = Set(policy.domains); self.classify = classify; self.stats = stats
+        self.domains = Set(policy.domains); self.aiEnabled = policy.aiEnabled; self.classify = classify; self.stats = stats
     }
     public func allows(_ raw: String) async -> Bool {
         let host = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         var ip = in_addr()
         guard Policy.validDomain(host), inet_aton(host, &ip) == 0 else { stats.record(checked: false, allowed: false); return false }
         let labels = host.split(separator: ".")
-        if Catalog.matchesRegionalService(labels) { stats.record(checked: false, allowed: false); return false }
+        if aiEnabled && Catalog.matchesRegionalService(labels) { stats.record(checked: false, allowed: false); return false }
         var parts = labels[...]
         while parts.count >= 2 {
             if domains.contains(parts.joined(separator: ".")) { stats.record(checked: false, allowed: false); return false }
             parts = parts.dropFirst()
         }
+        if !aiEnabled { stats.record(checked: false, allowed: true); return true }
         if Self.identityHosts.contains(host) || Catalog.googleSearchHosts.contains(host) { return true }
         if let saved = cache[host], saved.expires > Date() {
             stats.record(checked: false, allowed: saved.allow); return saved.allow

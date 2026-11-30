@@ -111,4 +111,27 @@ final class GatewayTests: XCTestCase {
         XCTAssertEqual(stats.snapshot().blocked, 2)
         XCTAssertFalse(stats.snapshot().unavailable)
     }
+
+    func testSocialOnlyModeBlocksSocialDeterministicallyWithoutClassifier() async {
+        var policy = Policy()
+        policy.blockAI = false
+        policy.blockedSocial = ["X / Twitter", "Instagram", "TikTok", "Reddit"]
+        policy.apps = []
+        policy.commands = []
+        let stats = GateStats()
+        let gate = DomainGate(policy: policy, stats: stats) { host in
+            XCTFail("Social-only mode must not call the cloud classifier for \(host)")
+            throw AnchorError("unexpected")
+        }
+        for blocked in ["x.com", "api.x.com", "twitter.com", "www.instagram.com", "tiktok.com", "old.reddit.com"] {
+            let allowed = await gate.allows(blocked)
+            XCTAssertFalse(allowed, blocked)
+        }
+        for permitted in ["api.openai.com", "claude.ai", "developer.apple.com"] {
+            let allowed = await gate.allows(permitted)
+            XCTAssertTrue(allowed, permitted)
+        }
+        XCTAssertEqual(stats.snapshot().checked, 0)
+        XCTAssertEqual(stats.snapshot().blocked, 6)
+    }
 }

@@ -10,6 +10,7 @@ struct RulesPage: View {
 
     var intro: String {
         switch model.page {
+        case .social: return "Block social media feeds in Social detox mode—or stack them onto Non-AI sessions."
         case .network: return "Choose what can connect during your session."
         case .apps: return "Pause these applications and their background work."
         case .cli: return "Selected commands pause. Network rules also block AI API requests from curl, scripts and SDKs."
@@ -27,6 +28,7 @@ struct RulesPage: View {
                 Text(intro).font(.system(size: 15)).foregroundStyle(Color.mist)
                 if model.locked && model.page != .activity { Label("Settings unlock when your session ends.", systemImage: "lock.fill").foregroundStyle(Color.mist) }
                 switch model.page {
+                case .social: social
                 case .network: network
                 case .apps: applications
                 case .cli: commands
@@ -38,6 +40,40 @@ struct RulesPage: View {
             .frame(maxWidth: 670, alignment: .leading).padding(.horizontal, 36).padding(.top, 53).padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .center)
         }
+    }
+
+    @ViewBuilder var social: some View {
+        Surface {
+            HStack(spacing: 12) {
+                IconTile(symbol: "flame.fill")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Also block during Non-AI sessions").font(.headline)
+                    Text("Stack these social blocks onto Focus, Code review, and Negotiate.").font(.caption).foregroundStyle(Color.mist)
+                }
+                Spacer()
+                Toggle("Also block during Non-AI sessions", isOn: $model.blockSocialWithAI)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }.padding(15)
+        }.disabled(model.locked)
+
+        Surface {
+            ForEach(Catalog.socialProviders) { provider in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(provider.name).font(.body.weight(.medium))
+                        Text(provider.domains.prefix(3).joined(separator: ", "))
+                            .font(.caption.monospaced()).foregroundStyle(Color.mist)
+                    }
+                    Spacer()
+                    Toggle("Block " + provider.name, isOn: Binding(
+                        get: { (model.session?.policy.socialEnabled ?? model.socialSelection).contains(provider.name) },
+                        set: { model.toggleSocial(provider.name, on: $0) }
+                    ))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                }.padding(.horizontal, 15).padding(.vertical, 10)
+                if provider.id != Catalog.socialProviders.last?.id { Divider().padding(.leading, 15) }
+            }
+        }.disabled(model.locked)
     }
 
     @ViewBuilder var network: some View {

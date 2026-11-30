@@ -792,6 +792,7 @@
             <div class="mac-stage">
               <div class="segmented" role="tablist" aria-label="Session modes">
                 <button class="active" data-mode="focus" role="tab" aria-selected="true">Focus</button>
+                <button data-mode="social" role="tab" aria-selected="false">Social</button>
                 <button data-mode="review" role="tab" aria-selected="false">Code review</button>
                 <button data-mode="negotiate" role="tab" aria-selected="false">Negotiate</button>
               </div>
@@ -839,30 +840,30 @@
     <section id="modes" class="block">
       <div class="container">
         <div class="section-head">
-          <h2>Three ways to stay in control</h2>
-          <p>Choose strict silence, keep your editor open for code review, or gate AI calls behind a single declared task.</p>
+          <h2>Block AI, social media, or both</h2>
+          <p>Choose strict non-AI focus, a deterministic social media detox, or stack them—and face an unskippable 5-stage roast gauntlet if you try to quit early.</p>
         </div>
         <div class="grid-3">
           <article class="card">
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
             </div>
-            <h3>Focus</h3>
-            <p>Suspends selected AI apps and CLI tools with <code>SIGSTOP</code> so local state stays intact, and blocks AI endpoints until your timer finishes.</p>
+            <h3>Non-AI Focus</h3>
+            <p>Suspends AI apps and CLI tools with <code>SIGSTOP</code> so local state stays intact, and blocks AI endpoints until your timer finishes. Includes Code review &amp; Negotiate modes.</p>
           </article>
           <article class="card">
             <div class="card-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
             </div>
-            <h3>Code review</h3>
-            <p>Keep one chosen workspace app open for reading diffs or running builds while independently selected AI commands and endpoints stay paused.</p>
+            <h3>Social Detox</h3>
+            <p>Blocks X/Twitter, Instagram, TikTok, Reddit, Threads, Facebook, Bluesky, and YouTube deterministically—standalone or stacked onto Non-AI sessions, with zero cloud setup.</p>
           </article>
           <article class="card">
             <div class="card-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c.5 3.5-1.5 5.5-1.5 5.5s2.5-.5 3.5-3c2.5 2 4 5 4 8a6 6 0 1 1-12 0c0-4 3-7 6-10.5z"/></svg>
             </div>
-            <h3>Negotiate</h3>
-            <p>Declare one concrete task. Microsoft Decision reviews each outgoing request against that task—blocking off-task prompts while letting approved test calls through.</p>
+            <h3>Unskippable Roast Gauntlet</h3>
+            <p>Want to end early? Survive a 10-second shame wait, pick your pathetic excuse, solve 3 mental-math checks, type a confession with paste disabled, and hold for 5 unbroken seconds.</p>
           </article>
         </div>
       </div>
@@ -949,7 +950,14 @@ open build/Anchor.app</pre>
         sub: "Pause AI tools for a while. Pick up where you left off when the timer ends.",
         r1: "50 minutes",
         r2: "Automatic filtering",
-        r3: "8 apps · 7 commands"
+        r3: "7 apps · 9 commands"
+      },
+      social: {
+        title: "Social detox",
+        sub: "Block X, Instagram, TikTok and feeds. Unblocking early is an unskippable roast.",
+        r1: "50 minutes",
+        r2: "7 social platforms blocked",
+        r3: "Unskippable 5-stage roast on exit"
       },
       review: {
         title: "Code review",

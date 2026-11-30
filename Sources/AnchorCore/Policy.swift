@@ -25,11 +25,22 @@ public struct Policy: Codable, Equatable {
     public var extraDomains: [String] = []
     public var reviewApp: AppRule?
     public var moderated: Bool?
+    public var blockAI: Bool?
+    public var blockedSocial: [String]?
     public init() {}
-    public var domains: [String] { Array(Set(Catalog.providers.flatMap(\.domains) + extraDomains)).sorted() }
+    public var aiEnabled: Bool { blockAI ?? true }
+    public var socialEnabled: [String] { blockedSocial ?? [] }
+    public var domains: [String] {
+        let ai = aiEnabled ? Catalog.providers.flatMap(\.domains) : []
+        let social = Catalog.socialProviders.filter { socialEnabled.contains($0.name) }.flatMap(\.domains)
+        return Array(Set(ai + social + extraDomains)).sorted()
+    }
     public func validate() throws {
         if moderated == true && mode != .providers { throw AnchorError("Negotiate needs Automatic filtering.") }
-        guard apps.count <= 256, commands.count <= 256, extraDomains.count <= 256,
+        if moderated == true && !aiEnabled { throw AnchorError("Negotiate requires AI filtering.") }
+        let knownSocial = Set(Catalog.socialProviders.map(\.name))
+        guard apps.count <= 256, commands.count <= 256, extraDomains.count <= 256, socialEnabled.count <= 64,
+              socialEnabled.allSatisfy(knownSocial.contains),
               (apps + [reviewApp].compactMap { $0 }).allSatisfy({ !$0.bundleID.isEmpty && $0.bundleID != "app.anchor.focus" && $0.bundleID.utf8.count <= 255 }),
               commands.allSatisfy(Policy.validCommand), extraDomains.allSatisfy(Policy.validDomain)
         else { throw AnchorError("Review the app, command and domain names before starting.") }
@@ -87,6 +98,19 @@ public enum Catalog {
         Provider("Fireworks AI", ["fireworks.ai"]), Provider("Replicate", ["api.replicate.com"]),
         Provider("Cursor", ["cursor.sh", "api2.cursor.sh"]), Provider("Windsurf", ["codeium.com", "windsurf.com"])
     ]
+    public static let socialProviders = [
+        Provider("X / Twitter", ["x.com", "twitter.com", "t.co", "twimg.com"]),
+        Provider("Instagram", ["instagram.com", "cdninstagram.com", "ig.me"]),
+        Provider("TikTok", ["tiktok.com", "tiktokcdn.com", "tiktokv.com", "musical.ly"]),
+        Provider("Reddit", ["reddit.com", "redd.it", "redditmedia.com", "redditstatic.com"]),
+        Provider("YouTube", ["youtube.com", "youtu.be", "ytimg.com", "googlevideo.com", "youtube-nocookie.com"]),
+        Provider("Threads", ["threads.net", "threads.com"]),
+        Provider("Facebook", ["facebook.com", "fb.com", "fbcdn.net", "messenger.com"]),
+        Provider("LinkedIn", ["linkedin.com", "licdn.com"]),
+        Provider("Bluesky", ["bsky.app", "bsky.social"]),
+        Provider("Twitch", ["twitch.tv", "jtvnw.net"])
+    ]
+    public static let defaultSocialNames = ["X / Twitter", "Instagram", "TikTok", "Reddit", "Threads", "Facebook", "Bluesky"]
     private static let templates = providers.flatMap(\.regionalHosts).map { $0.split(separator: ".") }
     static func matchesRegionalService(_ labels: [Substring]) -> Bool {
         templates.contains { pattern in

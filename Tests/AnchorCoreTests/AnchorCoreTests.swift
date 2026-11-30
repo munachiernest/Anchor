@@ -74,4 +74,30 @@ final class AnchorCoreTests: XCTestCase {
         XCTAssertEqual(Set(ProcessRecord.snapshot(uid: getuid()).filter { persisted.contains($0.identity) && !$0.isStopped }.map(\.identity)), pending)
     }
 
+    func testEarlyExitGauntletCoversAllThemesAndPasteDetection() throws {
+        let now = Date()
+        var aiPolicy = Policy(); aiPolicy.blockAI = true; aiPolicy.blockedSocial = []
+        let aiGauntlet = EarlyExitGauntlet.make(for: Session(uid: 501, ends: now.addingTimeInterval(15 * 60), policy: aiPolicy), now: now, seed: 42)
+        XCTAssertEqual(aiGauntlet.theme, .nonAI)
+        XCTAssertEqual(aiGauntlet.excuses.count, 5)
+        XCTAssertEqual(aiGauntlet.mathChallenges.count, 3)
+        XCTAssertTrue(aiGauntlet.confession.contains("15 minutes"))
+
+        var socialPolicy = Policy(); socialPolicy.blockAI = false; socialPolicy.blockedSocial = ["X / Twitter", "Instagram"]
+        let socialGauntlet = EarlyExitGauntlet.make(for: Session(uid: 501, ends: now.addingTimeInterval(30 * 60), policy: socialPolicy), now: now, seed: 42)
+        XCTAssertEqual(socialGauntlet.theme, .social)
+        XCTAssertTrue(socialGauntlet.openingRoast.contains("X / Twitter"))
+        XCTAssertEqual(socialGauntlet.waitSeconds, 10)
+        XCTAssertEqual(socialGauntlet.holdSeconds, 5.0)
+
+        var bothPolicy = Policy(); bothPolicy.blockAI = true; bothPolicy.blockedSocial = ["X / Twitter"]
+        let bothGauntlet = EarlyExitGauntlet.make(for: Session(uid: 501, ends: now.addingTimeInterval(20 * 60), policy: bothPolicy), now: now, seed: 42)
+        XCTAssertEqual(bothGauntlet.theme, .both)
+
+        XCTAssertFalse(EarlyExitGauntlet.detectPaste(previous: "I a", updated: "I am"))
+        XCTAssertTrue(EarlyExitGauntlet.detectPaste(previous: "", updated: aiGauntlet.confession))
+        XCTAssertTrue(EarlyExitGauntlet.confessionMatches(aiGauntlet.confession, target: aiGauntlet.confession))
+        XCTAssertFalse(EarlyExitGauntlet.confessionMatches(aiGauntlet.confession + " ", target: aiGauntlet.confession))
+    }
+
 }

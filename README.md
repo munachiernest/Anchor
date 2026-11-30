@@ -30,8 +30,20 @@ By default, Automatic filtering and Negotiate use the `decision-1` deployment on
 
 ## Choose a session
 
-- **Focus** pauses selected tools. **Code review** keeps one chosen app and its interface available for reading diffs or testing a build; independently selected AI commands still pause. It doesn’t put files into read-only mode.
+- **Focus** pauses selected AI tools and filters AI domains. You can also toggle **Social media** to stack social blocks on top.
+- **Social** runs a deterministic social media detox (X/Twitter, Instagram, TikTok, Reddit, Threads, Facebook, Bluesky, YouTube, LinkedIn, Twitch) without pausing your AI/dev tools or requiring Azure CLI.
+- **Code review** keeps one chosen app and its interface available for reading diffs or testing a build; independently selected AI commands still pause. It doesn’t put files into read-only mode.
 - **Negotiate** asks what you want to finish. You can keep a workspace app open just as in Code review. During the session, click **Open Negotiate**. Microsoft Decision checks each outgoing request against that fixed task. If the connection is unclear, explain why the *same request* is useful. An approval applies only to that turn. If Decision is offline, nothing is forwarded.
+
+### Unskippable early-exit roast gauntlet
+
+Clicking **End session early…** during any Focus, Social, Code review, or Negotiate session launches an unskippable 5-stage friction & roast gauntlet tailored to what you're bailing on:
+
+1. **10-second mandatory reflection timer** with a live roast calling out your remaining time.
+2. **Pick your pathetic excuse** (5 brutally honest options, each with a custom roast).
+3. **Prove your brain still works** — 3 consecutive mental-math checks.
+4. **Type your confession** character-for-character with copy-paste blocked.
+5. **5-second Hold of Shame** — release early and the bar resets to 0%.
 
 ### Using Negotiate with your app
 

@@ -4,14 +4,21 @@ import UniformTypeIdentifiers
 import AnchorCore
 
 enum Page: String, CaseIterable, Identifiable {
-    case focus = "Focus session", network = "Network", apps = "Applications", cli = "Command line", activity = "Activity"
+    case focus = "Focus session", social = "Social media", network = "Network", apps = "Applications", cli = "Command line", activity = "Activity"
     var id: Self { self }
     var symbol: String {
-        switch self { case .focus: return "desktopcomputer"; case .network: return "globe"; case .apps: return "square.stack.3d.up.fill"; case .cli: return "terminal.fill"; case .activity: return "waveform.path.ecg" }
+        switch self {
+        case .focus: return "desktopcomputer"
+        case .social: return "hand.raised.fill"
+        case .network: return "globe"
+        case .apps: return "square.stack.3d.up.fill"
+        case .cli: return "terminal.fill"
+        case .activity: return "waveform.path.ecg"
+        }
     }
 }
 
-enum SessionKind: String, CaseIterable { case focus = "Focus", review = "Code review", negotiate = "Negotiate" }
+enum SessionKind: String, CaseIterable { case focus = "Focus", social = "Social", review = "Code review", negotiate = "Negotiate" }
 
 @MainActor final class SessionModel: ObservableObject {
     @Published var page = Page.focus
@@ -22,6 +29,12 @@ enum SessionKind: String, CaseIterable { case focus = "Focus", review = "Code re
     @Published private(set) var setup: ModerationSetup?
     @Published var policy: Policy {
         didSet { if persist, let data = try? JSONEncoder().encode(policy) { UserDefaults.standard.set(data, forKey: "policy") } }
+    }
+    @Published var socialSelection: [String] {
+        didSet { if persist { UserDefaults.standard.set(socialSelection, forKey: "socialSelection") } }
+    }
+    @Published var blockSocialWithAI: Bool {
+        didSet { if persist { UserDefaults.standard.set(blockSocialWithAI, forKey: "blockSocialWithAI") } }
     }
     @Published var minutes: Int {
         didSet { if persist { UserDefaults.standard.set(minutes, forKey: "minutes") } }
@@ -39,6 +52,8 @@ enum SessionKind: String, CaseIterable { case focus = "Focus", review = "Code re
     init(live: Bool = true) {
         persist = live
         policy = (UserDefaults.standard.data(forKey: "policy").flatMap { try? JSONDecoder().decode(Policy.self, from: $0) }) ?? Policy()
+        socialSelection = UserDefaults.standard.stringArray(forKey: "socialSelection") ?? Catalog.defaultSocialNames
+        blockSocialWithAI = UserDefaults.standard.bool(forKey: "blockSocialWithAI")
         let saved = UserDefaults.standard.integer(forKey: "minutes")
         minutes = (1...1440).contains(saved) ? saved : 25
         if live {
@@ -52,12 +67,30 @@ enum SessionKind: String, CaseIterable { case focus = "Focus", review = "Code re
     var activePolicy: Policy {
         if let session { return session.policy }
         var result = policy
+        if kind == .social {
+            result.blockAI = false
+            result.blockedSocial = socialSelection
+            result.apps = []
+            result.commands = []
+            result.reviewApp = nil
+            result.moderated = nil
+            result.mode = .providers
+            return result
+        }
+        result.blockAI = true
+        result.blockedSocial = blockSocialWithAI ? socialSelection : []
         result.reviewApp = kind == .focus ? nil : workspace
         result.moderated = kind == .negotiate ? true : nil
         if kind == .negotiate { result.mode = .providers }
         return result
     }
-    var displayedKind: SessionKind { session.map { $0.policy.moderated == true ? .negotiate : ($0.policy.reviewApp == nil ? .focus : .review) } ?? kind }
+    var displayedKind: SessionKind {
+        session.map { s in
+            if s.policy.moderated == true { return .negotiate }
+            if !s.policy.aiEnabled { return .social }
+            return s.policy.reviewApp == nil ? .focus : .review
+        } ?? kind
+    }
     var remaining: String {
         let seconds = max(0, Int(ceil((session?.ends ?? now).timeIntervalSince(now))))
         return seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60) : String(format: "%02d:%02d", seconds/60, seconds%60)
@@ -143,6 +176,11 @@ enum SessionKind: String, CaseIterable { case focus = "Focus", review = "Code re
         guard !locked else { return }
         policy.commands.removeAll { $0 == command }
         if on { policy.commands.append(command) }
+    }
+    func toggleSocial(_ name: String, on: Bool) {
+        guard !locked else { return }
+        socialSelection.removeAll { $0 == name }
+        if on { socialSelection.append(name) }
     }
     func chooseApp() -> AppRule? {
         let panel = NSOpenPanel()

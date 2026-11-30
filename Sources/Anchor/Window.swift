@@ -9,7 +9,7 @@ struct AnchorWindow: View {
             Aurora()
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach([Page.focus, .network, .apps, .cli]) { nav($0) }
+                    ForEach([Page.focus, .social, .network, .apps, .cli]) { nav($0) }
                     Spacer()
                     nav(.activity)
                 }
@@ -61,7 +61,12 @@ struct FocusPage: View {
         case .active: return model.remaining
         case .preparing: return "Getting ready"
         case .restoring: return "Restoring access"
-        default: return model.displayedKind == .focus ? "Non-AI focus" : model.displayedKind.rawValue
+        default:
+            switch model.displayedKind {
+            case .focus: return "Non-AI focus"
+            case .social: return "Social detox"
+            default: return model.displayedKind.rawValue
+            }
         }
     }
     var subtitle: String {
@@ -72,6 +77,7 @@ struct FocusPage: View {
         default:
             switch model.kind {
             case .focus: return "Pause AI tools for a while. Pick up where you left off when the timer ends."
+            case .social: return "Block X, Instagram, TikTok and feeds. Unblocking early is an unskippable roast."
             case .review: return "Keep your editor open for the diff. Give the AI tools a break."
             case .negotiate: return "Set one task. Ask for help that moves it forward."
             }
@@ -95,14 +101,21 @@ struct FocusPage: View {
                                 item("timer", "\(model.minutes) minutes", editable: true) { duration = true }
                                     .popover(isPresented: $duration) { DurationPicker(model: model) { duration = false } }
                             }
-                            item("network", model.activePolicy.mode.title, editable: true) { model.page = .network }
-                            if phase == .active, model.setup != nil {
-                                item("bubble.left.and.bubble.right", "Open Negotiate", editable: true) { model.discussing = true }
-                            } else if model.displayedKind != .focus && model.session == nil {
-                                item("macwindow", model.workspace?.name ?? (model.kind == .review ? "Choose review app…" : "Keep an app open…"), editable: true) { if let app = model.chooseApp() { model.workspace = app } }
+                            if model.displayedKind == .social {
+                                let count = model.activePolicy.socialEnabled.count
+                                item("hand.raised.fill", "\(count) social platform\(count == 1 ? "" : "s") blocked", editable: true) { model.page = .social }
+                                item("flame.fill", "Unskippable roast on early exit", editable: false) {}
+                                    .disabled(true)
                             } else {
-                                let counts = "\(model.activePolicy.apps.count) apps · \(model.activePolicy.commands.count) commands"
-                                item("pause.fill", phase == .active ? "\(model.status?.count ?? 0) processes paused" : counts, editable: true) { model.page = .apps }
+                                item("network", model.activePolicy.mode.title, editable: true) { model.page = .network }
+                                if phase == .active, model.setup != nil {
+                                    item("bubble.left.and.bubble.right", "Open Negotiate", editable: true) { model.discussing = true }
+                                } else if model.displayedKind != .focus && model.session == nil {
+                                    item("macwindow", model.workspace?.name ?? (model.kind == .review ? "Choose review app…" : "Keep an app open…"), editable: true) { if let app = model.chooseApp() { model.workspace = app } }
+                                } else {
+                                    let counts = "\(model.activePolicy.apps.count) apps · \(model.activePolicy.commands.count) commands"
+                                    item("pause.fill", phase == .active ? "\(model.status?.count ?? 0) processes paused" : counts, editable: true) { model.page = .apps }
+                                }
                             }
                         }
                     }.frame(width: geo.size.width * 0.43, alignment: .leading)
@@ -111,15 +124,15 @@ struct FocusPage: View {
                 if !model.locked {
                     Picker("Session type", selection: $model.kind) {
                         ForEach(SessionKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 285)
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 360)
                     .padding(.top, 48).frame(maxHeight: .infinity, alignment: .top)
                 }
                 Group {
                     if let session = model.session, phase == .preparing || phase == .active {
-                        Button("Override timer…") { overriding = true }
+                        Button("End session early…") { overriding = true }
                             .buttonStyle(.borderedProminent).controlSize(.large)
-                            .popover(isPresented: $overriding) {
-                                OverridePrompt(session: session) { overriding = false }
+                            .sheet(isPresented: $overriding) {
+                                UnblockGauntletView(session: session, remaining: model.remaining) { overriding = false }
                             }
                     } else if model.launching || phase == .restoring {
                         ProgressView().controlSize(.large).frame(width: 83, height: 83)
@@ -140,28 +153,6 @@ struct FocusPage: View {
                 if editable { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.48)) }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain)
-    }
-}
-
-struct OverridePrompt: View {
-    let session: Session
-    let close: () -> Void
-    @State private var input = ""
-    @State private var error: String?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("End session early").font(.headline)
-            TextField("Override code", text: $input).textFieldStyle(.roundedBorder)
-                .onSubmit { submit() }.onChange(of: input) { _, _ in error = nil }
-            if let error { Text(error).foregroundStyle(.red).font(.callout) }
-            HStack { Spacer(); Button("Cancel", action: close)
-                Button("Resume now") { submit() }.disabled(input.isEmpty)
-            }
-        }.padding(18).frame(width: 285)
-    }
-    func submit() {
-        do { try TestOverride.request(input, for: session); close() }
-        catch { self.error = error.localizedDescription }
     }
 }
 
@@ -201,16 +192,22 @@ struct ConfirmSession: View {
                 TextField("Test how my app tags support tickets", text: $model.goal, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(2...4)
                 Text("Microsoft Decision reviews your task, messages and explanations. Requests it approves can go to OpenAI.").foregroundStyle(Color.mist)
             }
-            if model.kind != .focus {
+            if model.kind == .review || model.kind == .negotiate {
                 HStack { Text(model.workspace?.name ?? "Workspace app"); Spacer(); Button("Choose…") { if let app = model.chooseApp() { model.workspace = app } }; if model.kind == .negotiate && model.workspace != nil { Button("Clear") { model.workspace = nil } } }
             }
-            Text(model.activePolicy.mode == .offline
-                 ? "Offline will disconnect this Mac from the network, including ongoing calls and transfers."
-                  : "Microsoft Decision checks unfamiliar website names. Apps that skip the web proxy lose direct network access.")
-            Text(model.activePolicy.reviewApp.map { "\($0.name) stays open. Other selected tools pause until the timer ends." } ?? "Selected apps and commands pause until the timer ends, even if you quit Anchor.")
+            if model.kind == .social {
+                Text("Selected social media sites (\(model.activePolicy.socialEnabled.count)) will be blocked deterministically until the timer ends. Your AI and dev tools stay available.")
+                Text("Trying to end early triggers the unskippable 5-stage roast gauntlet.")
+                    .foregroundStyle(Color.mist)
+            } else {
+                Text(model.activePolicy.mode == .offline
+                     ? "Offline will disconnect this Mac from the network, including ongoing calls and transfers."
+                      : "Microsoft Decision checks unfamiliar website names. Apps that skip the web proxy lose direct network access.")
+                Text(model.activePolicy.reviewApp.map { "\($0.name) stays open. Other selected tools pause until the timer ends." } ?? "Selected apps and commands pause until the timer ends, even if you quit Anchor.")
+            }
             HStack { Spacer(); Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button("Start session") { close(); model.start() }.keyboardShortcut(.defaultAction)
-                    .disabled((model.kind == .review && model.workspace == nil) || (model.kind == .negotiate && !ModerationSetup.validGoal(model.goal)))
+                    .disabled((model.kind == .review && model.workspace == nil) || (model.kind == .negotiate && !ModerationSetup.validGoal(model.goal)) || (model.kind == .social && model.activePolicy.socialEnabled.isEmpty))
             }.padding(.top, 6)
         }.padding(28).frame(width: 430).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white).background(Aurora()).preferredColorScheme(.dark)
     }
